@@ -1,0 +1,137 @@
+// English: the reference every other language follows (same keys, same
+// {placeholders}; npm test checks). Messages that depend on a number have a
+// `one` and an `other` form, picked with the language's plural rules.
+
+export default {
+  // Title bar and updates
+  "settings.open": "Settings",
+  "update.version": "Version {version} is available",
+  "update.install": "Update & restart",
+  "update.downloading": "Downloading update…",
+  "update.downloadingPct": "Downloading update… {pct}",
+  "update.installing": "Installing — SW3 Images will restart",
+  "update.available": "Update available",
+  "update.latest": "You're on the latest version",
+  "update.latestVersion": "You're on the latest version ({version})",
+  "update.finishBatch": "Finish or stop the current batch before updating",
+  "app.tooltip": {
+    one: "SW3 Images {version} · compressing {n} image at a time",
+    other: "SW3 Images {version} · compressing {n} images at a time",
+  },
+
+  // Adding images
+  "drop.title": "Drop images or folders here",
+  "drop.orBrowse": "or {browse}",
+  "drop.browse": "browse files",
+  "drop.types": "JPG, PNG, WEBP · as many as you like",
+  "drop.more": "{more} or {browse}",
+  "drop.moreImages": "Drop more images",
+  "drop.overlay": "Drop to add images",
+  "files.count": { one: "{n} image", other: "{n} images" },
+  "files.clear": "Clear all",
+  "files.list": "Images to compress",
+  "files.remove": "Remove",
+  "files.reading": "Reading images…",
+  "files.skipped": {
+    one: "Skipped {n} file that isn't a JPG, PNG or WEBP image",
+    other: "Skipped {n} files that aren't a JPG, PNG or WEBP image",
+  },
+  "files.duplicates": { one: "{n} image already added", other: "{n} images already added" },
+  "files.none": "No images found",
+  "files.busy": "Hold on — drop more images when this batch has finished",
+
+  // Options
+  "options.size": "Output size",
+  "options.original": "Original size",
+  "options.originalHint": "Keep original dimensions",
+  "options.maxWidth": "Max width",
+  "options.maxWidthHint": "Resize wider images down",
+  "options.maxWidthLabel": "Max width in pixels",
+  "options.maxWidthSummary": "Max width {width} px",
+  "options.format": "Format",
+  "options.webp": "Convert to WEBP",
+  "options.webpHint": "Smaller files, keeps quality",
+  "options.saveTo": "Save to",
+  "options.change": "Change",
+  "compress.empty": "Add images to start",
+  "compress.invalidWidth": "Enter a valid width",
+  "compress.start": { one: "Compress {n} image", other: "Compress {n} images" },
+  "compress.startShort": "Compress",
+
+  // Progress
+  "run.compressing": "Compressing",
+  "run.stopping": "Stopping",
+  "run.stopped": "Stopped",
+  "run.done": "Done",
+  "run.progress": { one: "{done} of {n} image", other: "{done} of {n} images" },
+  "run.compressedOf": "{done} of {total} compressed",
+  "run.compressed": { one: "{n} image compressed", other: "{n} images compressed" },
+  "run.finishing": "Finishing current images…",
+  "run.estimating": "Estimating time…",
+  "run.finishedIn": "Finished in {time}",
+  "run.stoppedAfter": "Stopped after {time}",
+  "run.failed": { one: "{n} failed · {rest}", other: "{n} failed · {rest}" },
+  "run.bytesSoFar": "{before} → {after} so far",
+  "run.bytesTotal": "{before} → {after} total",
+  "run.smaller": "{pct} smaller",
+  "run.firstImages": "Working on the first images…",
+  "run.stop": "Stop",
+  "run.stoppingButton": "Stopping…",
+  "run.newBatch": "New batch",
+  "run.showFolder": "Show in folder",
+  "row.waiting": "Waiting",
+  "row.failed": "Failed",
+  "row.retry": "Retry",
+  "row.skipped": "Skipped",
+  "row.optimal": "Already optimal",
+
+  // Times, sizes and dimensions
+  "eta.almostDone": "Almost done",
+  "eta.seconds": "About {n} seconds left",
+  "eta.minute": "About a minute left",
+  "eta.minutes": "About {n} minutes left",
+  "eta.hours": "About {h} h {m} min left",
+  "time.seconds": "{s} s",
+  "time.minutes": "{m} min {s} s",
+  "time.hours": "{h} h {m} min",
+  "unit.b": "B",
+  "unit.kb": "KB",
+  "unit.mb": "MB",
+  "unit.gb": "GB",
+  "dims.resized": "{dims} → {width} w",
+  "error.generic": "Something went wrong",
+
+  // Settings and the first-run language choice
+  "settings.title": "Settings",
+  "settings.language": "Language",
+  "settings.languageHint": "Used for menus, buttons and messages.",
+  "settings.done": "Done",
+  "settings.close": "Close",
+  "welcome.title": "Choose your language",
+  "welcome.lead": "You can change it any time in Settings.",
+  "welcome.continue": "Continue",
+
+  // About window
+  "about.title": "About SW3 Images",
+  "about.version": "Version {version}",
+  "about.lead": "Smart image compression for a lighter, faster and more sustainable web.",
+  "about.whatTitle": "What it is",
+  "about.what":
+    "SW3 Images makes photos and graphics dramatically smaller with no visible loss in quality, and can resize them and convert them to WEBP at the same time. Instead of a fixed quality setting, it measures how every image is perceived by the human eye and picks the smallest file that still looks identical.",
+  "about.whoTitle": "Who it's for",
+  "about.who":
+    "Anyone who publishes images online — web designers, developers, marketers, shop owners and content creators who want fast-loading websites without spending time tweaking export settings.",
+  "about.whyTitle": "Why it matters",
+  "about.why":
+    "Images are the heaviest part of most web pages. Smaller images load faster, rank better in search and use less energy every single time someone views them.",
+  "about.privacyTitle": "Privacy",
+  "about.privacy":
+    "Everything happens on your own computer. Your images are never uploaded anywhere, and the app collects no usage data. Its only network request is the update check, which downloads the release list from GitHub.",
+  "about.madeByTitle": "Made by",
+  "about.madeBy": "{company} and {person}",
+  "about.releaseNotes": "Release notes",
+  "about.licenses": "Open-source licenses",
+  "about.copyright": "© {year} Sustainable WWW Sweden AB and Michael Andersen · MIT License",
+  "about.disclaimer":
+    "Provided “as is”, without warranty of any kind. Results depend on your images; always keep your originals.",
+};

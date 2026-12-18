@@ -1,5 +1,5 @@
-//! Persisted preferences (currently just the output folder), stored as JSON
-//! in the OS app-config directory.
+//! Persisted preferences (the output folder and the language), stored as
+//! JSON in the OS app-config directory.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -9,8 +9,14 @@ use tauri::{AppHandle, Manager};
 pub const DEFAULT_FOLDER_NAME: &str = "SW3 Compressed";
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub output_dir: Option<PathBuf>,
+    /// A language code from `i18n::Lang`; `None` until the user has chosen
+    /// one (the app then asks). Kept as text so a code this version doesn't
+    /// know (say, after downgrading) falls back to English instead of
+    /// making the whole file unreadable.
+    pub language: Option<String>,
 }
 
 pub struct SettingsState(pub Mutex<Settings>);
@@ -26,7 +32,26 @@ pub fn load(app: &AppHandle) -> Settings {
         .unwrap_or_default()
 }
 
-pub fn save(app: &AppHandle, settings: &Settings) -> std::io::Result<()> {
+/// Change some settings and save them. The change only takes effect once
+/// it is saved.
+pub fn update(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
+    let state = app.state::<SettingsState>();
+    let mut current = state.0.lock().unwrap();
+    let mut next = current.clone();
+    change(&mut next);
+    save(app, &next)?;
+    *current = next;
+    Ok(())
+}
+
+/// The language the user chose, if any (unknown codes count as none).
+pub fn language(app: &AppHandle) -> Option<crate::i18n::Lang> {
+    let state = app.state::<SettingsState>();
+    let code = state.0.lock().unwrap().language.clone();
+    code.as_deref().and_then(crate::i18n::Lang::from_code)
+}
+
+fn save(app: &AppHandle, settings: &Settings) -> std::io::Result<()> {
     let Some(path) = settings_file(app) else { return Ok(()) };
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -78,6 +103,19 @@ pub fn short_label(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn older_and_newer_settings_files_still_load() {
+        // 0.1.x files have no language; unknown fields and codes are ignored.
+        let old: Settings = serde_json::from_str(r#"{"output_dir":"/photos/out"}"#).unwrap();
+        assert_eq!(old.output_dir, Some(PathBuf::from("/photos/out")));
+        assert_eq!(old.language, None);
+        let newer: Settings = serde_json::from_str(r#"{"output_dir":null,"language":"xx","theme":"dark"}"#).unwrap();
+        assert_eq!(newer.language.as_deref(), Some("xx"));
+        assert_eq!(newer.language.as_deref().and_then(crate::i18n::Lang::from_code), None);
+        let empty: Settings = serde_json::from_str("{}").unwrap();
+        assert!(empty.output_dir.is_none() && empty.language.is_none());
+    }
 
     #[test]
     fn labels() {

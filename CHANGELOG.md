@@ -4,6 +4,49 @@ All notable changes to SW3 Images. The release workflow publishes each
 version's section below as its GitHub release notes, which the in-app update
 prompt also shows.
 
+## [Unreleased]
+
+SW3 Images in your language.
+
+- **Ten languages.** English, Dansk, Deutsch, Español, Français, Italiano,
+  Nederlands, Norsk, Português (Brasil) and Svenska. The first time you
+  open the app, it asks which one you want (English is selected); after
+  that it remembers your choice. If you're updating from an earlier
+  version, it asks once too.
+- **Settings.** A new gear button in the top-right corner (and
+  **Settings…** in the menu, ⌘, on a Mac or Ctrl+, on Windows) lets you
+  change the language at any time. The change applies right away,
+  including to the menus, the About window, file dialogs and the
+  notification when a batch is done.
+- Sizes, percentages and times are written the way each language writes
+  them, for example "3,4 MB", "88 %" or "3,4 Mo" in French.
+- When an image can't be compressed, the reason (file moved, not an image,
+  too large…) is shown in your language too.
+- **Fix:** with 1,000 images or more, the compress button no longer wraps
+  onto two lines.
+- **Security update.** Several libraries the app is built on were updated
+  to fix newly reported security issues.
+
+### For developers
+
+- Interface strings live in `ui/locales/` (one file per language, English
+  as the reference) and are applied by `ui/i18n.js`; the native side's
+  strings are in `src-tauri/src/i18n.rs`. Tests check that every language
+  has every string, with the same placeholders and plural forms.
+- The language is stored in `settings.json` next to the output folder; the
+  interface keeps a copy in `localStorage` so it is translated before the
+  first paint. New command: `set_language` (only known language codes are
+  accepted); `app_info` now also returns `language`.
+- Problems with input files (missing, not an image, too large…) are now a
+  typed `sw3_images::problem::Problem`, so their messages can be translated.
+- The Window and Help menus are registered with macOS explicitly, so they
+  keep their special behavior whatever they're called.
+- The About window is 40 px wider, so the longer translations fit.
+- Dependencies: `url` 2.5.9 (RUSTSEC-2026-0592), `cookie` 0.18.4
+  (RUSTSEC-2026-0594) and `serde_json` 1.0.157 (RUSTSEC-2026-0649, -0650,
+  -0659); `serde` 1.0.230 and `pin-project-lite` 0.2.19 replace yanked
+  versions. License notices regenerated.
+
 ## [0.1.5] — 2026-11-21
 
 Dark mode, better contrast and a smoother start.

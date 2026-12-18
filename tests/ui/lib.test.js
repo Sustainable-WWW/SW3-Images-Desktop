@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as L from "../../ui/lib.js";
+import { translator } from "../../ui/i18n.js";
 
 test("formatBytes matches the design", () => {
   assert.equal(L.formatBytes(0), "0 B");
@@ -97,8 +98,24 @@ test("growth percentage for outputs that got bigger", () => {
   assert.equal(L.growthPct(1000, 900), 0);
 });
 
-test("plural + tile variants", () => {
-  assert.equal(L.plural(1, "image"), "1 image");
-  assert.equal(L.plural(128, "image"), "128 images");
+test("tile variants", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(L.tileVariant), ["v0", "v1", "v2", "v3", "v4", "v0"]);
+});
+
+test("sizes, times and percentages follow the language", () => {
+  const de = translator("de");
+  const fr = translator("fr");
+  const da = translator("da");
+  assert.equal(L.formatBytes(3_400_000, de), "3,4 MB");
+  assert.equal(L.formatBytes(2_500_000_000, de), "2,5 GB");
+  assert.equal(L.formatBytes(3_400_000, fr), "3,4 Mo", "French uses octets");
+  assert.equal(L.formatBytes(402_000, fr), "402 Ko");
+  assert.equal(L.formatPercent(88), "88%");
+  assert.match(L.formatPercent(88, da), /^88\s%$/, "Danish puts a space before %");
+  assert.equal(L.formatEta(41, da), "Ca. 40 sekunder tilbage");
+  assert.equal(L.formatEta(3 * 3600 + 600, de), "Noch etwa 3 Std. 10 Min.");
+  assert.equal(L.formatDuration(72_000, da), "1 min. 12 sek.");
+  assert.equal(L.dimsLabel(4032, 3024, 1920, de), "4032 × 3024 → 1920 px");
+  assert.equal(L.optionsLabel({ max_width: 1920, to_webp: true }, translator("sv")), "Maxbredd 1920 px · WEBP");
+  assert.equal(L.optionsLabel({ max_width: null, to_webp: false }, translator("es")), "Tamaño original");
 });

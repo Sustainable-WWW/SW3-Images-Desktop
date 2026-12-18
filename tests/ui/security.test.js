@@ -9,8 +9,10 @@ import { join } from "node:path";
 
 const ui = fileURLToPath(new URL("../../ui/", import.meta.url));
 const read = (f) => readFileSync(join(ui, f), "utf8");
-const scripts = readdirSync(ui).filter((f) => f.endsWith(".js"));
-const htmlFiles = readdirSync(ui).filter((f) => f.endsWith(".html"));
+// Every file in ui/, subfolders (such as the translations in locales/) included.
+const files = readdirSync(ui, { recursive: true }).map(String);
+const scripts = files.filter((f) => f.endsWith(".js"));
+const htmlFiles = files.filter((f) => f.endsWith(".html"));
 const html = htmlFiles.map(read).join("\n");
 
 test("no HTML injection sinks in UI scripts", () => {
@@ -28,7 +30,7 @@ test("no inline scripts or inline event handlers (CSP-compatible)", () => {
 });
 
 test("nothing is loaded from the network", () => {
-  const styles = readdirSync(ui).filter((f) => f.endsWith(".css"));
+  const styles = files.filter((f) => f.endsWith(".css"));
   for (const [name, src] of [["*.html", html], ...styles.map((f) => [f, read(f)]), ...scripts.map((f) => [f, read(f)])]) {
     const urls = src.match(/(src|href|url)\s*[=(]\s*["']?https?:\/\//gi) || [];
     assert.deepEqual(urls, [], `${name} references a remote resource`);
@@ -39,7 +41,7 @@ test("nothing is loaded from the network", () => {
 test("dev mock is only loaded outside the app and is not shipped", () => {
   const app = read("app.js");
   assert.match(app, /window\.__TAURI__\s*\?\s*tauriApi\(\)\s*:\s*\(await import\("\.\/dev-mock\.js"\)\)/);
-  assert.ok(!readdirSync(ui).includes("dev-mock.js"), "the design-preview mock must stay out of ui/ (the bundled folder)");
+  assert.ok(!files.some((f) => f.endsWith("dev-mock.js")), "the design-preview mock must stay out of ui/ (the bundled folder)");
 });
 
 test("the UI never sends file paths to Rust", () => {
@@ -62,4 +64,13 @@ test("the About window can only open allowlisted links by name", () => {
   for (const m of read("about.html").matchAll(/data-link="([^"]+)"/g)) {
     assert.ok(["sustainablewww", "michael", "github", "releases"].includes(m[1]), m[1]);
   }
+});
+
+test("the UI can only pick a language, never pass anything else to Rust", () => {
+  const app = read("app.js");
+  const calls = [...app.matchAll(/invoke\("set_language",\s*\{([^}]*)\}/g)];
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1].trim(), "language: code");
+  // `code` always comes from normalizeLanguage (a known language) or t.lang.
+  assert.match(app, /const code = normalizeLanguage\(e\.target\.value\)/);
 });

@@ -12,6 +12,7 @@
 <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="lib.js">
+<link rel="modulepreload" href="i18n.js">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -25,14 +26,21 @@
   <symbol id="i-arrow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></g></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></g></symbol>
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9Z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M18.76 10.19 21.30 10.61 21.30 13.39 18.76 13.81 18.06 15.50 19.56 17.59 17.59 19.56 15.50 18.06 13.81 18.76 13.39 21.30 10.61 21.30 10.19 18.76 8.50 18.06 6.41 19.56 4.44 17.59 5.94 15.50 5.24 13.81 2.70 13.39 2.70 10.61 5.24 10.19 5.94 8.50 4.44 6.41 6.41 4.44 8.50 5.94 10.19 5.24 10.61 2.70 13.39 2.70 13.81 5.24 15.50 5.94 17.59 4.44 19.56 6.41 18.06 8.50Z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z"/></g></symbol>
 </svg>
 
 <header class="titlebar" data-tauri-drag-region>
   <h1 id="app-title" data-tauri-drag-region>SW3 <span>Images</span></h1>
-  <div class="update" id="update" hidden>
-    <svg class="ico"><use href="#i-sparkle"/></svg>
-    <span id="update-text">A new version is available</span>
-    <button class="btn-link" id="update-btn" type="button">Update &amp; restart</button>
+  <div class="titlebar-end">
+    <div class="update" id="update" hidden>
+      <svg class="ico"><use href="#i-sparkle"/></svg>
+      <span id="update-text"></span>
+      <button class="btn-link" id="update-btn" type="button" data-i18n="update.install">Update &amp; restart</button>
+    </div>
+    <button type="button" class="btn-icon raised" id="open-settings" data-i18n-aria="settings.open" data-i18n-title="settings.open" aria-haspopup="dialog">
+      <svg class="ico"><use href="#i-gear"/></svg>
+    </button>
   </div>
 </header>
 
@@ -42,55 +50,55 @@
     <!-- Empty state: one big drop target -->
     <div class="drop drop-empty" id="drop-empty">
       <div class="drop-icon big"><svg class="ico"><use href="#i-upload"/></svg></div>
-      <p class="drop-title">Drop images or folders here</p>
-      <p class="drop-sub">or <button type="button" class="link" data-browse>browse files</button></p>
-      <p class="drop-types">JPG, PNG, WEBP · as many as you like</p>
+      <p class="drop-title" data-i18n="drop.title">Drop images or folders here</p>
+      <p class="drop-sub" data-i18n="drop.orBrowse">or <button type="button" class="link" data-browse data-slot="browse" data-i18n="drop.browse">browse files</button></p>
+      <p class="drop-types" data-i18n="drop.types">JPG, PNG, WEBP · as many as you like</p>
     </div>
 
     <!-- With files: compact drop bar + grid -->
     <div class="drop drop-bar" id="drop-bar" hidden>
       <div class="drop-icon"><svg class="ico"><use href="#i-upload"/></svg></div>
-      <p><strong>Drop more images</strong> or <button type="button" class="link" data-browse>browse files</button></p>
+      <p data-i18n="drop.more"><strong data-slot="more" data-i18n="drop.moreImages">Drop more images</strong> or <button type="button" class="link" data-browse data-slot="browse" data-i18n="drop.browse">browse files</button></p>
       <span class="drop-types">JPG, PNG, WEBP</span>
     </div>
     <div class="files-head" id="files-head" hidden>
       <p><strong id="count"></strong> · <span id="total-size"></span></p>
-      <button type="button" class="btn-text" id="clear">Clear all</button>
+      <button type="button" class="btn-text" id="clear" data-i18n="files.clear">Clear all</button>
     </div>
-    <div class="grid scroll" id="grid" role="list" aria-label="Images to compress" hidden></div>
-    <div class="scanning" id="scanning" role="status" hidden>Reading images…</div>
+    <div class="grid scroll" id="grid" role="list" aria-label="Images to compress" data-i18n-aria="files.list" hidden></div>
+    <div class="scanning" id="scanning" role="status" data-i18n="files.reading" hidden>Reading images…</div>
   </section>
 
   <aside class="card options">
-    <h2>Output size</h2>
+    <h2 data-i18n="options.size">Output size</h2>
     <label class="choice on" id="choice-original">
       <input type="radio" name="size" value="original" checked>
       <span class="mark radio"></span>
-      <span class="choice-text"><strong>Original size</strong><small>Keep original dimensions</small></span>
+      <span class="choice-text"><strong data-i18n="options.original">Original size</strong><small data-i18n="options.originalHint">Keep original dimensions</small></span>
     </label>
     <label class="choice" id="choice-max">
       <input type="radio" name="size" value="max">
       <span class="mark radio"></span>
-      <span class="choice-text"><strong>Max width</strong><small>Resize wider images down</small></span>
+      <span class="choice-text"><strong data-i18n="options.maxWidth">Max width</strong><small data-i18n="options.maxWidthHint">Resize wider images down</small></span>
       <span class="px-field">
-        <input type="text" inputmode="numeric" id="max-width" value="1920" maxlength="4" aria-label="Max width in pixels">
+        <input type="text" inputmode="numeric" id="max-width" value="1920" maxlength="4" aria-label="Max width in pixels" data-i18n-aria="options.maxWidthLabel">
         <span class="px">px</span>
       </span>
     </label>
 
-    <h2>Format</h2>
+    <h2 data-i18n="options.format">Format</h2>
     <label class="choice" id="choice-webp">
       <input type="checkbox" id="webp">
       <span class="mark check"><svg class="ico"><use href="#i-check"/></svg></span>
-      <span class="choice-text"><strong>Convert to WEBP</strong><small>Smaller files, keeps quality</small></span>
+      <span class="choice-text"><strong data-i18n="options.webp">Convert to WEBP</strong><small data-i18n="options.webpHint">Smaller files, keeps quality</small></span>
     </label>
 
     <div class="spacer"></div>
 
     <div class="save-to">
       <svg class="ico"><use href="#i-folder"/></svg>
-      <div class="save-text"><small>Save to</small><strong id="out-label">…</strong></div>
-      <button type="button" class="btn-text" id="change-dir">Change</button>
+      <div class="save-text"><small data-i18n="options.saveTo">Save to</small><strong id="out-label">…</strong></div>
+      <button type="button" class="btn-text" id="change-dir" data-i18n="options.change">Change</button>
     </div>
     <button type="button" class="btn-primary big" id="compress" disabled>
       <span id="compress-label">Add images to start</span>
@@ -125,7 +133,7 @@
     <button type="button" class="btn-secondary" id="stop">Stop</button>
     <button type="button" class="btn-primary" id="show-folder">
       <svg class="ico"><use href="#i-folder"/></svg>
-      <span>Show in folder</span>
+      <span data-i18n="run.showFolder">Show in folder</span>
     </button>
   </footer>
 </main>
@@ -135,7 +143,7 @@
   <div class="tile" role="listitem">
     <div class="thumb"><svg class="ico"><use href="#i-image"/></svg></div>
     <p class="tile-name"></p>
-    <button type="button" class="remove" aria-label="Remove"><svg class="ico"><use href="#i-x"/></svg></button>
+    <button type="button" class="remove" aria-label="Remove" data-i18n-aria="files.remove"><svg class="ico"><use href="#i-x"/></svg></button>
   </div>
 </template>
 
@@ -149,7 +157,31 @@
   </div>
 </template>
 
+<!-- ====================== Settings + first-run language ====================== -->
+<!-- One dialog, two modes: "welcome" on first launch (choose a language, then
+     Continue) and "settings" (gear button, or Settings… in the menu). -->
+<div class="modal-veil" id="lang-veil" hidden>
+  <section class="modal" id="lang-dialog" role="dialog" aria-modal="true" aria-labelledby="lang-title">
+    <div class="modal-head">
+      <div class="modal-badge" id="lang-badge"><svg class="ico"><use href="#i-globe"/></svg></div>
+      <div class="modal-heading">
+        <h2 id="lang-title"></h2>
+        <p class="modal-lead" id="lang-lead"></p>
+      </div>
+      <button type="button" class="btn-icon" id="lang-close" data-i18n-aria="settings.close" data-i18n-title="settings.close"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-section" id="lang-section">
+      <h3 id="lang-heading" data-i18n="settings.language">Language</h3>
+      <p data-i18n="settings.languageHint">Used for menus, buttons and messages.</p>
+    </div>
+    <div class="lang-grid" id="lang-grid" role="radiogroup"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn-primary" id="lang-done"><span id="lang-done-label"></span><svg class="ico" id="lang-done-arrow"><use href="#i-arrow"/></svg></button>
+    </div>
+  </section>
+</div>
+
 <div class="toast" id="toast" role="status" hidden></div>
-<div class="drag-veil" id="drag-veil" hidden><div><svg class="ico"><use href="#i-upload"/></svg><p>Drop to add images</p></div></div>
+<div class="drag-veil" id="drag-veil" hidden><div><svg class="ico"><use href="#i-upload"/></svg><p data-i18n="drop.overlay">Drop to add images</p></div></div>
 </body>
 </html>
