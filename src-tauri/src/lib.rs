@@ -9,13 +9,15 @@
 //! capabilities/default.json).
 
 pub mod batch;
+pub mod i18n;
 pub mod menu;
 pub mod settings;
 mod updates;
 
 use batch::{Event, Item};
 use serde::Serialize;
-use settings::{Settings, SettingsState};
+use i18n::Lang;
+use settings::SettingsState;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -52,7 +54,9 @@ impl Library {
     fn items(&self, ids: &[u32]) -> Result<Vec<Item>, String> {
         let paths = self.paths.lock().unwrap();
         ids.iter()
-            .map(|id| paths.get(id).map(|p| Item { id: *id, path: p.clone() }).ok_or_else(|| "Unknown image".to_string()))
+            .map(|id| {
+                paths.get(id).map(|p| Item { id: *id, path: p.clone() }).ok_or_else(|| i18n::texts().unknown_image.to_string())
+            })
             .collect()
     }
 
@@ -77,8 +81,13 @@ struct OutputDir {
     label: String,
 }
 
+/// A translated message with the system's own error filled in.
+fn with_error(template: &str, e: impl std::fmt::Display) -> String {
+    i18n::fill(template, &[("error", &e.to_string())])
+}
+
 fn output_dir_info(app: &AppHandle) -> CmdResult<OutputDir> {
-    let dir = settings::output_dir(app).map_err(|e| format!("Could not create the output folder: {e}"))?;
+    let dir = settings::output_dir(app).map_err(|e| with_error(i18n::texts().output_folder, e))?;
     Ok(OutputDir { label: settings::short_label(&dir), path: dir.display().to_string() })
 }
 
@@ -88,6 +97,8 @@ struct AppInfo {
     version: String,
     output: OutputDir,
     workers: usize,
+    /// `None` until the user has chosen a language: the UI then asks.
+    language: Option<&'static str>,
 }
 
 #[tauri::command]
@@ -96,7 +107,21 @@ fn app_info(app: AppHandle) -> CmdResult<AppInfo> {
         version: app.package_info().version.to_string(),
         output: output_dir_info(&app)?,
         workers: batch::worker_count(),
+        language: settings::language(&app).map(Lang::code),
     })
+}
+
+/// Switch the whole app to another language: remembered for next time, and
+/// applied right away to the menu bar, open windows and messages from Rust.
+/// Only the languages in `i18n::Lang` are accepted.
+#[tauri::command]
+fn set_language(app: AppHandle, language: String) -> CmdResult<()> {
+    let lang = Lang::from_code(&language).ok_or("Unknown language")?;
+    let saved = settings::update(&app, |s| s.language = Some(lang.code().into()));
+    // Apply it for this session even if it couldn't be saved.
+    i18n::set_current(lang);
+    menu::apply_language(&app).map_err(err)?;
+    saved.map_err(|e| with_error(i18n::texts().settings_not_saved, e))
 }
 
 #[derive(Clone, Serialize)]
@@ -171,8 +196,8 @@ async fn pick_images(app: AppHandle) -> CmdResult<Option<ScanResult>> {
         let picked = app
             .dialog()
             .file()
-            .set_title("Add images")
-            .add_filter("Images", &["jpg", "jpeg", "png", "webp", "JPG", "JPEG", "PNG", "WEBP"])
+            .set_title(i18n::texts().pick_images)
+            .add_filter(i18n::texts().images_filter, &["jpg", "jpeg", "png", "webp", "JPG", "JPEG", "PNG", "WEBP"])
             .blocking_pick_files()?; // None = the user cancelled
         let paths = picked.into_iter().filter_map(|p| p.into_path().ok()).collect();
         Some(scan(&app, paths))
@@ -193,7 +218,7 @@ async fn pick_output_dir(app: AppHandle) -> CmdResult<Option<OutputDir>> {
     let current = settings::output_dir(&app).ok();
     let app2 = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {
-        let mut dialog = app2.dialog().file().set_title("Save compressed images to");
+        let mut dialog = app2.dialog().file().set_title(i18n::texts().pick_folder);
         if let Some(dir) = current {
             dialog = dialog.set_directory(dir);
         }
@@ -202,9 +227,7 @@ async fn pick_output_dir(app: AppHandle) -> CmdResult<Option<OutputDir>> {
     .await
     .map_err(err)?;
     let Some(dir) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
-    let new = Settings { output_dir: Some(dir) };
-    settings::save(&app, &new).map_err(err)?;
-    *app.state::<SettingsState>().0.lock().unwrap() = new;
+    settings::update(&app, |s| s.output_dir = Some(dir)).map_err(|e| with_error(i18n::texts().settings_not_saved, e))?;
     output_dir_info(&app).map(Some)
 }
 
@@ -230,7 +253,7 @@ fn open_licenses(app: AppHandle) -> CmdResult<()> {
 
 fn validate(opts: &Options) -> CmdResult<()> {
     match opts.max_width {
-        Some(w) if !(16..=8192).contains(&w) => Err("Max width must be between 16 and 8192 px".into()),
+        Some(w) if !(16..=8192).contains(&w) => Err(i18n::texts().max_width.into()),
         _ => Ok(()),
     }
 }
@@ -246,17 +269,17 @@ fn start_batch(
 ) -> CmdResult<usize> {
     validate(&options)?;
     if ids.is_empty() {
-        return Err("No images to compress".into());
+        return Err(i18n::texts().no_images.into());
     }
     let items = library.items(&ids)?;
     if state.running.swap(true, Ordering::SeqCst) {
-        return Err("A batch is already running".into());
+        return Err(i18n::texts().batch_running.into());
     }
     let out_dir = match settings::output_dir(&app) {
         Ok(d) => d,
         Err(e) => {
             state.running.store(false, Ordering::SeqCst);
-            return Err(format!("Could not create the output folder: {e}"));
+            return Err(with_error(i18n::texts().output_folder, e));
         }
     };
     state.cancel.store(false, Ordering::SeqCst);
@@ -301,7 +324,7 @@ fn stop_batch(state: State<'_, BatchState>) {
 async fn retry_file(app: AppHandle, id: u32, options: Options, on_event: Channel<Event>) -> CmdResult<()> {
     validate(&options)?;
     let item = app.state::<Library>().items(&[id])?.remove(0);
-    let out_dir = settings::output_dir(&app).map_err(err)?;
+    let out_dir = settings::output_dir(&app).map_err(|e| with_error(i18n::texts().output_folder, e))?;
     tauri::async_runtime::spawn_blocking(move || {
         let emit = |ev: Event| {
             let _ = on_event.send(ev);
@@ -313,26 +336,12 @@ async fn retry_file(app: AppHandle, id: u32, options: Options, on_event: Channel
     .map_err(err)
 }
 
-/// Decimal units, matching the UI (and Finder).
-fn human_bytes(b: u64) -> String {
-    let b = b as f64;
-    if b >= 1e9 {
-        format!("{:.1} GB", b / 1e9)
-    } else if b >= 1e7 {
-        format!("{:.0} MB", b / 1e6)
-    } else if b >= 1e6 {
-        format!("{:.1} MB", b / 1e6)
-    } else {
-        format!("{:.0} KB", (b / 1e3).max(1.0))
-    }
-}
-
-pub fn finished_message(s: &batch::Summary) -> (String, String) {
-    let noun = if s.done == 1 { "image" } else { "images" };
-    let title = format!("{} {noun} compressed", s.done);
+pub fn finished_message(s: &batch::Summary, t: &i18n::Texts) -> (String, String) {
+    let title = t.plural(&t.compressed, s.done.into());
     let mut body = if s.orig_bytes > 0 {
         let pct = 100.0 * (1.0 - s.out_bytes as f64 / s.orig_bytes as f64);
-        format!("{} → {} · {:.0}% smaller", human_bytes(s.orig_bytes), human_bytes(s.out_bytes), pct.max(0.0))
+        let (before, after, pct) = (t.bytes(s.orig_bytes), t.bytes(s.out_bytes), format!("{:.0}", pct.max(0.0)));
+        i18n::fill(t.smaller, &[("before", &before), ("after", &after), ("pct", &pct)])
     } else {
         String::new()
     };
@@ -340,13 +349,13 @@ pub fn finished_message(s: &batch::Summary) -> (String, String) {
         if !body.is_empty() {
             body.push_str(" · ");
         }
-        body.push_str(&format!("{} failed", s.failed));
+        body.push_str(&t.plural(&t.failed, s.failed.into()));
     }
     (title, body)
 }
 
 fn notify_finished(app: &AppHandle, summary: &batch::Summary) {
-    let (title, body) = finished_message(summary);
+    let (title, body) = finished_message(summary, i18n::texts());
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
@@ -362,6 +371,7 @@ pub fn run() {
         .manage(updates::PendingUpdate::default())
         .setup(|app| {
             let loaded = settings::load(app.handle());
+            i18n::set_current(loaded.language.as_deref().and_then(Lang::from_code).unwrap_or_default());
             app.manage(SettingsState(std::sync::Mutex::new(loaded)));
             // Create the output folder right away so it exists before the
             // first batch (and the user can find it in Finder/Explorer).
@@ -380,6 +390,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
+            set_language,
             pick_images,
             forget_images,
             pick_output_dir,
@@ -402,14 +413,22 @@ mod tests {
 
     #[test]
     fn notification_text() {
+        let en = Lang::En.texts();
         let s = batch::Summary { done: 128, orig_bytes: 342_000_000, out_bytes: 71_000_000, ..Default::default() };
-        let (t, b) = finished_message(&s);
+        let (t, b) = finished_message(&s, en);
         assert_eq!(t, "128 images compressed");
         assert_eq!(b, "342 MB → 71 MB · 79% smaller");
         let s = batch::Summary { done: 1, failed: 2, orig_bytes: 3_400_000, out_bytes: 1_700_000, ..Default::default() };
-        let (t, b) = finished_message(&s);
+        let (t, b) = finished_message(&s, en);
         assert_eq!(t, "1 image compressed");
         assert_eq!(b, "3.4 MB → 1.7 MB · 50% smaller · 2 failed");
+
+        let (t, b) = finished_message(&s, Lang::Da.texts());
+        assert_eq!(t, "1 billede komprimeret");
+        assert_eq!(b, "3,4 MB → 1,7 MB · 50\u{a0}% mindre · 2 mislykkedes");
+        let (t, b) = finished_message(&s, Lang::Fr.texts());
+        assert_eq!(t, "1 image compressée");
+        assert_eq!(b, "3,4 Mo → 1,7 Mo · 50\u{a0}% de moins · 2 échecs");
     }
 
     #[test]

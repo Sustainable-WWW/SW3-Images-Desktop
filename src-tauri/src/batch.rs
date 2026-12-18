@@ -11,6 +11,7 @@ use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::Instant;
 use sw3_images::compress::{self, Format, Options};
 use sw3_images::files;
+use sw3_images::problem::Problem;
 
 /// Images compressed at the same time. A native app can use the machine:
 /// up to 5 in parallel, leaving one core free so the UI stays responsive.
@@ -210,10 +211,9 @@ pub fn process(item: &Item, opts: &Options, out_dir: &Path, budget: &MemoryBudge
     let result = (|| -> anyhow::Result<Event> {
         let (input, format) = files::read_image(&item.path)?;
         let out = std::panic::catch_unwind(AssertUnwindSafe(|| compress::compress_with(&input, format, opts, &progress)))
-            .map_err(|_| anyhow::anyhow!("the image could not be processed (codec crashed)"))??;
+            .map_err(|_| Failure::Crashed)??;
         let name = files::output_file_name(&files::display_name(&item.path), out.format);
-        let written = files::write_unique(out_dir, &name, &out.data)
-            .map_err(|e| anyhow::anyhow!("could not save to the output folder: {e}"))?;
+        let written = files::write_unique(out_dir, &name, &out.data).map_err(Failure::NotSaved)?;
         Ok(Event::Done {
             id,
             out_name: files::display_name(&written),
@@ -226,10 +226,38 @@ pub fn process(item: &Item, opts: &Options, out_dir: &Path, budget: &MemoryBudge
         })
     })();
 
-    result.unwrap_or_else(|e| Event::Failed { id, error: friendly(&e) })
+    result.unwrap_or_else(|e| Event::Failed { id, error: friendly(&e, crate::i18n::texts()) })
 }
 
-fn friendly(e: &anyhow::Error) -> String {
+/// Failures of the app itself (rather than of the input file).
+#[derive(Debug)]
+enum Failure {
+    Crashed,
+    NotSaved(std::io::Error),
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Failure::Crashed => f.write_str("the image could not be processed (codec crashed)"),
+            Failure::NotSaved(e) => write!(f, "could not save to the output folder: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for Failure {}
+
+/// The reason shown on a failed row, in the user's language. Unexpected
+/// internal errors keep their technical (English) detail.
+fn friendly(e: &anyhow::Error, t: &crate::i18n::Texts) -> String {
+    if let Some(problem) = e.downcast_ref::<Problem>() {
+        return t.problem(*problem);
+    }
+    match e.downcast_ref::<Failure>() {
+        Some(Failure::Crashed) => return t.codec_crashed.into(),
+        Some(Failure::NotSaved(io)) => return crate::i18n::fill(t.save_failed, &[("error", &io.to_string())]),
+        None => {}
+    }
     let msg = format!("{e:#}");
     let mut chars = msg.chars();
     match chars.next() {
@@ -438,6 +466,14 @@ mod tests {
         for id in [1, 2, 3] {
             assert!(evs.iter().any(|e| matches!(e, Event::Failed { id: i, error } if *i == id && !error.is_empty())));
         }
+        let error_of = |id| {
+            evs.iter().find_map(|e| match e {
+                Event::Failed { id: i, error } if *i == id => Some(error.clone()),
+                _ => None,
+            })
+        };
+        assert_eq!(error_of(1).as_deref(), Some("Not a JPG, PNG or WEBP image"));
+        assert_eq!(error_of(3).as_deref(), Some("File not found — was it moved or deleted?"));
         assert_eq!(std::fs::read_dir(&out).unwrap().count(), 1, "failed files leave nothing behind");
         std::fs::remove_dir_all(&src).unwrap();
         std::fs::remove_dir_all(&out).unwrap();
@@ -480,6 +516,21 @@ mod tests {
         assert_eq!(std::fs::read(&p).unwrap(), original, "original must be byte-identical");
         assert!(dir.join("keep (2).jpg").exists());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn failure_reasons_are_shown_in_the_users_language() {
+        use crate::i18n::Lang;
+        let missing = anyhow::Error::new(std::io::Error::from(std::io::ErrorKind::NotFound)).context(Problem::FileMissing);
+        assert_eq!(friendly(&missing, Lang::Sv.texts()), "Filen hittades inte – har den flyttats eller raderats?");
+        assert_eq!(friendly(&missing, Lang::En.texts()), "File not found — was it moved or deleted?");
+        let big: anyhow::Error = Problem::FileTooLarge { limit_mb: 300 }.into();
+        assert_eq!(friendly(&big, Lang::Fr.texts()), "Le fichier dépasse la limite de 300\u{a0}Mo");
+        let crashed: anyhow::Error = Failure::Crashed.into();
+        assert_eq!(friendly(&crashed, Lang::De.texts()), "Das Bild konnte nicht verarbeitet werden (Codec abgestürzt)");
+        assert_eq!(friendly(&crashed, Lang::En.texts()), "The image could not be processed (codec crashed)");
+        // Internal errors nobody translated keep their (capitalized) detail.
+        assert_eq!(friendly(&anyhow::anyhow!("webp encode failed: X"), Lang::Da.texts()), "Webp encode failed: X");
     }
 
     #[test]

@@ -14,6 +14,8 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+use crate::i18n;
+
 #[derive(Default)]
 pub struct PendingUpdate(Mutex<Option<Update>>);
 
@@ -36,18 +38,18 @@ pub enum UpdateEvent {
 /// Human wording for updater failures. A missing manifest (HTTP 404) means
 /// no finished release is published — i.e. there is nothing newer.
 fn describe(e: tauri_plugin_updater::Error) -> Result<Option<Update>, String> {
+    let t = i18n::texts();
     match e {
         tauri_plugin_updater::Error::ReleaseNotFound => Ok(None),
-        tauri_plugin_updater::Error::Reqwest(_) => {
-            Err("Couldn't reach GitHub to check for updates — check your internet connection.".into())
-        }
-        other => Err(format!("Couldn't check for updates: {other}")),
+        tauri_plugin_updater::Error::Reqwest(_) => Err(t.update_offline.into()),
+        other => Err(i18n::fill(t.update_check_failed, &[("error", &other.to_string())])),
     }
 }
 
 #[tauri::command]
 pub async fn check_for_update(app: AppHandle, pending: State<'_, PendingUpdate>) -> Result<Option<UpdateInfo>, String> {
-    let update = match app.updater().map_err(|e| e.to_string())?.check().await {
+    let updater = app.updater().map_err(|e| i18n::fill(i18n::texts().update_check_failed, &[("error", &e.to_string())]))?;
+    let update = match updater.check().await {
         Ok(u) => u,
         Err(e) => describe(e)?,
     };
@@ -68,9 +70,9 @@ pub async fn install_update(
 ) -> Result<(), String> {
     // Installing restarts the app, which would abandon a running batch.
     if app.state::<crate::BatchState>().running.load(Ordering::SeqCst) {
-        return Err("Finish or stop the current batch before updating".into());
+        return Err(i18n::texts().update_busy.into());
     }
-    let update = pending.0.lock().unwrap().take().ok_or("No update available")?;
+    let update = pending.0.lock().unwrap().take().ok_or(i18n::texts().no_update)?;
     let mut downloaded = 0u64;
     update
         .download_and_install(
@@ -83,6 +85,6 @@ pub async fn install_update(
             },
         )
         .await
-        .map_err(|e| format!("The update couldn't be installed: {e}"))?;
+        .map_err(|e| i18n::fill(i18n::texts().update_install_failed, &[("error", &e.to_string())]))?;
     app.restart();
 }

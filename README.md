@@ -50,6 +50,11 @@ launch (and via **Check for Updates…** in the menu) and offers to install it.
 - **Native notification** when a batch finishes, plus progress in the Dock
   or taskbar.
 - **Automatic updates** from GitHub, with signature verification.
+- **In your language:** English, Dansk, Deutsch, Español, Français,
+  Italiano, Nederlands, Norsk, Português (Brasil) and Svenska. The app asks
+  the first time it starts (English is preselected), and you can change it
+  any time under **Settings** (the gear button, or **Settings…** in the
+  menu, ⌘, / Ctrl+,). The menus, dialogs and notifications follow it too.
 
 ## How it works
 
@@ -192,6 +197,28 @@ A command-line tool for testing and benchmarking the engine:
 cargo run --release --example compress_file -- [--webp] [--max-width 1920] photo.jpg logo.png
 ```
 
+## Translations
+
+Each language has its own file in [`ui/locales/`](ui/locales/), with
+[`en.js`](ui/locales/en.js) as the reference: every file has the same keys,
+the same `{placeholders}` and the same plural forms (`one` / `other`).
+The menu bar, file dialogs, the notification and error messages from Rust
+are in [`src-tauri/src/i18n.rs`](src-tauri/src/i18n.rs), where every
+language is one complete `Texts` value. `npm test` and `cargo test` check
+that nothing is missing.
+
+- **Changing a text:** change it in every language.
+- **Adding a language:** add `ui/locales/<code>.js` and list it in
+  [`ui/i18n.js`](ui/i18n.js), then add it to `Lang` and give it a `Texts`
+  in `i18n.rs`.
+
+Translations are written for how each language is used in apps, not word
+for word, and they have to fit the same space as the English text: the
+compress button, the option hints and the About window have little room to
+spare. The UI preview (`node scripts/preview-ui.mjs`) shows the first-run
+language question until you choose a language; clear the site's storage to
+see it again.
+
 ## Tests
 
 ```sh
@@ -275,13 +302,16 @@ until `latest.json` is attached.
 | `src/resize.rs` | Linear-light, premultiplied-alpha resizing |
 | `src/meta.rs` | ICC profiles, animation/CMYK detection, PNG/WebP chunk editing |
 | `src/files.rs` | Folder scanning, header probing, safe output naming and writing |
+| `src/problem.rs` | Problems with input files, typed so the app can translate them |
 | `src-tauri/src/lib.rs` | App commands, the image library, drag & drop, notifications |
 | `src-tauri/src/batch.rs` | Parallel workers, memory budget, cancellation, progress |
 | `src-tauri/src/menu.rs` | Menu bar, About and license windows |
+| `src-tauri/src/i18n.rs` | Languages, and the native side's text in each of them |
 | `src-tauri/src/updates.rs` | GitHub-based self-updates |
 | `src-tauri/tauri.conf.json` | Window, CSP, bundle and updater config |
 | `src-tauri/capabilities/` | What the webview may call |
 | `ui/` | The interface (plain HTML/CSS/JS, no build step) |
+| `ui/i18n.js`, `ui/locales/` | Interface languages and their translations |
 | `tests/ui/`, `src-tauri/tests/` | UI tests and security-configuration tests |
 | `scripts/` | License generator, UI preview server and its mock backend |
 | `.github/workflows/` | CI and release builds |

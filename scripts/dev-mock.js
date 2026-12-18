@@ -57,12 +57,31 @@ async function runFake(items, options, ch, workers = 5) {
   ch.fn({ kind: "finished", done, failed, cancelled, origBytes: orig, outBytes: out, elapsedMs: performance.now() - t0 });
 }
 
+// The language Rust would remember. Clear it (or the site's storage) to see
+// the first-run language question again.
+const LANGUAGE_KEY = "sw3.mock.language";
+const savedLanguage = () => {
+  try {
+    return localStorage.getItem(LANGUAGE_KEY);
+  } catch {
+    return null;
+  }
+};
+
 let scans = 0;
 export default {
   async invoke(cmd, args = {}) {
     switch (cmd) {
       case "app_info":
-        return { version: "0.1.0-dev", workers: 5, output: { path: "/Users/demo/Pictures/SW3 Compressed", label: "Pictures / SW3 Compressed" } };
+        return {
+          version: "0.1.0-dev",
+          workers: 5,
+          output: { path: "/Users/demo/Pictures/SW3 Compressed", label: "Pictures / SW3 Compressed" },
+          language: savedLanguage(),
+        };
+      case "set_language":
+        localStorage.setItem(LANGUAGE_KEY, args.language);
+        return null;
       case "pick_images":
         await new Promise((r) => setTimeout(r, 300));
         return { images: fakeImages(scans++ === 0 ? 128 : 6, scans * 1000), skipped: 0 };

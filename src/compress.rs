@@ -15,6 +15,7 @@
 //!   sharp (more accurate) RGB→YUV conversion;
 //! - resizing happens in linear light with premultiplied alpha.
 
+use crate::problem::{Problem, Protected};
 use crate::{color, meta, quality, resize};
 use anyhow::{anyhow, bail, Context, Result};
 use image::metadata::Orientation;
@@ -120,7 +121,7 @@ pub fn compress_with(input: &[u8], format: Format, opts: &Options, progress: Pro
     let (raw_w, raw_h) = decoder.dimensions();
     let pixels = raw_w as u64 * raw_h as u64;
     if pixels > MAX_PIXELS {
-        bail!("image is too large ({} megapixels; the maximum is {})", pixels / 1_000_000, MAX_PIXELS / 1_000_000);
+        bail!(Problem::TooManyPixels { megapixels: pixels / 1_000_000, max: MAX_PIXELS / 1_000_000 });
     }
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
     let (width, height) = oriented(raw_w, raw_h, orientation);
@@ -133,17 +134,17 @@ pub fn compress_with(input: &[u8], format: Format, opts: &Options, progress: Pro
     // Re-encoding these would silently destroy something (the animation, or
     // the colors of a print-oriented CMYK file), so they are never touched.
     let protected = if format == Format::Png && meta::png_is_animated(input) {
-        Some("Animated PNG")
+        Some(Protected::AnimatedPng)
     } else if format == Format::Webp && meta::webp_is_animated(input) {
-        Some("Animated WebP")
+        Some(Protected::AnimatedWebp)
     } else if format == Format::Jpeg && meta::jpeg_components(input) == Some(4) {
-        Some("CMYK JPEG")
+        Some(Protected::CmykJpeg)
     } else {
         None
     };
     if let Some(kind) = protected {
         if transformed {
-            bail!("{kind} files can't be resized or converted without losing quality — this one was left out");
+            bail!(Problem::CantTransform(kind));
         }
         return Ok(Compressed {
             data: input.to_vec(),
@@ -155,7 +156,7 @@ pub fn compress_with(input: &[u8], format: Format, opts: &Options, progress: Pro
     }
 
     let icc = decoder.icc_profile().ok().flatten().filter(|p| !p.is_empty());
-    let mut img = DynamicImage::from_decoder(decoder).context("could not decode image")?;
+    let mut img = DynamicImage::from_decoder(decoder).context(Problem::Undecodable)?;
     img.apply_orientation(orientation);
     progress(0.08);
 
@@ -226,7 +227,7 @@ fn open_decoder(input: &[u8], format: Format) -> Result<impl ImageDecoder + '_> 
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(MAX_DECODE_BYTES);
     reader.limits(limits);
-    reader.into_decoder().context("could not decode image")
+    reader.into_decoder().context(Problem::Undecodable)
 }
 
 fn oriented(w: u32, h: u32, o: Orientation) -> (u32, u32) {
@@ -1067,7 +1068,8 @@ mod tests {
         let apng = meta::png_with_chunks(&png, &[(*b"acTL", vec![0, 0, 0, 2, 0, 0, 0, 0])]).unwrap();
         let out = compress(&apng, Format::Png, None, NOOP).unwrap();
         assert_eq!(out.data, apng, "animation kept byte-for-byte");
-        assert!(compress(&apng, Format::Png, Some(20), NOOP).is_err(), "resizing would drop frames");
+        let err = compress(&apng, Format::Png, Some(20), NOOP).err().expect("resizing would drop frames");
+        assert_eq!(err.downcast_ref::<Problem>(), Some(&Problem::CantTransform(Protected::AnimatedPng)));
 
         let cmyk_px: Vec<u8> = (0..40 * 30).flat_map(|i| [(i % 200) as u8, 40, 80, 10]).collect();
         let cmyk = std::panic::catch_unwind(|| {
@@ -1107,6 +1109,7 @@ mod tests {
         let t = std::time::Instant::now();
         let err = compress(&png, Format::Png, None, NOOP).err().expect("must be rejected");
         assert!(format!("{err:#}").contains("too large"), "{err:#}");
+        assert!(matches!(err.downcast_ref::<Problem>(), Some(Problem::TooManyPixels { .. })));
         // Decoding 10 gigapixels would take minutes (or fail to allocate);
         // generous bound so a busy CI machine can't make this flaky.
         assert!(t.elapsed() < std::time::Duration::from_secs(5), "rejected from the header alone");

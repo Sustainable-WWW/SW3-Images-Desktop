@@ -59,6 +59,7 @@
   --pre-bg: #f6f7f4;
   --shadow: rgba(0, 0, 0, .05);
   --toast-shadow: rgba(0, 0, 0, .18);
+  --modal-veil: rgba(22, 24, 22, .34);
   --radius-card: 28px;
   --font-head: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-body: "Work Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -113,6 +114,7 @@
     --pre-bg: #202020;
     --shadow: rgba(0, 0, 0, .3);
     --toast-shadow: rgba(0, 0, 0, .5);
+    --modal-veil: rgba(0, 0, 0, .55);
   }
 }
 .mac { --top: 38px; }
@@ -137,6 +139,10 @@ button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 [hidden] { display: none !important; }
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* A page shown in another language stays hidden until it is translated (see
+   platform.js), so English never flashes; after 1 s it shows regardless. */
+.i18n-pending body { visibility: hidden; animation: i18n-reveal 0s 1s forwards; }
+@keyframes i18n-reveal { to { visibility: visible; } }
 .ico { width: 20px; height: 20px; flex: none; }
 strong { font-weight: 600; color: var(--ink); }
 
@@ -158,6 +164,7 @@ strong { font-weight: 600; color: var(--ink); }
   color: var(--ink);
 }
 .titlebar h1 span { color: var(--accent); }
+.titlebar-end { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .update {
   display: flex; align-items: center; gap: 8px;
   background: var(--card);
@@ -173,6 +180,15 @@ strong { font-weight: 600; color: var(--ink); }
 }
 .btn-link:hover:not(:disabled) { background: var(--btn-hover); }
 .btn-link:disabled { opacity: .55; }
+.btn-icon {
+  width: 36px; height: 36px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; color: var(--muted);
+  transition: background .15s, color .15s;
+}
+.btn-icon:hover { color: var(--ink); background: var(--surface); }
+.btn-icon .ico { width: 19px; height: 19px; }
+.btn-icon.raised { background: var(--card); box-shadow: 0 1px 2px var(--shadow); }
+.btn-icon.raised:hover { background: var(--card-hover); }
 
 /* ------------------------------- Layout -------------------------------- */
 .view { flex: 1; min-height: 0; padding: 18px var(--gutter) var(--gutter); }
@@ -317,6 +333,10 @@ strong { font-weight: 600; color: var(--ink); }
 .btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled) { transform: translateY(1px); }
 .btn-primary:disabled { background: var(--btn-disabled); color: var(--on-btn-disabled); }
 .btn-primary.big { height: 52px; width: 100%; font-size: 16.5px; }
+/* Always one line: app.js picks a shorter text (or the .tight size) when a
+   translation doesn't fit. */
+#compress-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#compress-label.tight { font-size: 15px; letter-spacing: -0.01em; }
 .btn-secondary { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px var(--shadow); }
 .btn-secondary:hover:not(:disabled) { background: var(--card-hover); }
 .btn-secondary:disabled { opacity: .55; }
@@ -391,6 +411,47 @@ strong { font-weight: 600; color: var(--ink); }
   font-family: var(--font-head); font-weight: 600; font-size: 18px; color: var(--ink);
 }
 .drag-veil .ico { width: 32px; height: 32px; color: var(--accent); }
+
+/* ------------------------- Settings / language ------------------------- */
+.modal-veil {
+  position: fixed; inset: 0; z-index: 30;
+  display: grid; place-items: center; padding: 24px;
+  background: var(--modal-veil);
+}
+.modal {
+  width: min(540px, 100%); max-height: 100%;
+  display: flex; flex-direction: column;
+  background: var(--card); border-radius: var(--radius-card);
+  box-shadow: 0 24px 64px var(--toast-shadow);
+  padding: 26px 26px 22px;
+}
+.modal-head { flex: none; display: flex; align-items: center; gap: 14px; }
+.modal-heading { flex: 1; min-width: 0; }
+.modal h2 { font-family: var(--font-head); font-weight: 700; font-size: 22px; letter-spacing: -0.015em; line-height: 1.25; color: var(--ink); }
+.modal-lead { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.modal-badge { width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--mint-100); color: var(--accent-ink); }
+.modal-badge .ico { width: 22px; height: 22px; }
+.modal-head .btn-icon { align-self: flex-start; margin: -5px -7px 0 0; }
+.modal-section { flex: none; margin-top: 18px; }
+.modal-section h3 { font-family: var(--font-head); font-weight: 600; font-size: 17px; color: var(--ink); }
+.modal-section p { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+/* The padding keeps focus rings clear of the scroll clip. */
+.lang-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  margin: 12px -4px 0; padding: 4px; min-height: 0; overflow-y: auto;
+}
+.lang-grid .choice + .choice { margin-top: 0; }
+.lang-option { align-items: center; column-gap: 11px; min-height: 62px; padding: 10px 14px; border-radius: 14px; }
+.lang-option .mark { margin-top: 0; }
+.lang-option .choice-text { gap: 1px; }
+.lang-option .choice-text small { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.modal-foot { flex: none; display: flex; justify-content: flex-end; margin-top: 18px; }
+.modal-foot .btn-primary { min-width: 128px; }
+@media (max-height: 660px) {
+  .modal { padding-top: 22px; padding-bottom: 18px; }
+  .lang-grid { gap: 8px; }
+  .lang-option { min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
+}
 
 @media (max-width: 940px) {
   .row { grid-template-columns: 38px minmax(110px, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; column-gap: 12px; }

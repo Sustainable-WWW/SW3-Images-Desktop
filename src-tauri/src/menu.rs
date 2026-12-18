@@ -1,11 +1,19 @@
 //! Native menu bar + the About window.
 //!
-//! macOS: the menu lives in the system menu bar (app menu → About SW3 Images).
-//! Windows: it is attached to the main window only, with About under Help.
+//! macOS: the menu lives in the system menu bar (app menu → About SW3 Images,
+//! Settings…). Windows: it is attached to the main window only, with
+//! Settings… under File and About under Help. Every label comes from
+//! `i18n`, and the menu is rebuilt when the language changes.
 
+use crate::i18n::{self, Texts};
 use tauri::menu::{Menu, MenuItemBuilder, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
+
+#[cfg(target_os = "macos")]
+const WINDOW_MENU: &str = "window_menu";
+#[cfg(target_os = "macos")]
+const HELP_MENU: &str = "help_menu";
 
 /// External pages the app may open. The webview can only pick one of these
 /// by name — it can never make the app open an arbitrary URL.
@@ -19,19 +27,26 @@ pub fn link_url(name: &str) -> Option<&'static str> {
     }
 }
 
-pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
-    let about = MenuItemBuilder::with_id("about", "About SW3 Images").build(app)?;
-    let check = MenuItemBuilder::with_id("check_updates", "Check for Updates…").build(app)?;
-    let add = MenuItemBuilder::with_id("add_images", "Add Images…").accelerator("CmdOrCtrl+O").build(app)?;
-    let folder = MenuItemBuilder::with_id("open_folder", "Open Output Folder")
-        .accelerator("CmdOrCtrl+Shift+O")
-        .build(app)?;
-    let website = MenuItemBuilder::with_id("link:sustainablewww", "Sustainable WWW Website").build(app)?;
-    let source = MenuItemBuilder::with_id("link:github", "SW3 Images on GitHub").build(app)?;
-    let licenses = MenuItemBuilder::with_id("licenses", "Open-Source Licenses").build(app)?;
+pub fn build<R: Runtime>(app: &AppHandle<R>, t: &Texts) -> tauri::Result<Menu<R>> {
+    let about = MenuItemBuilder::with_id("about", t.about).build(app)?;
+    let check = MenuItemBuilder::with_id("check_updates", t.check_updates).build(app)?;
+    let settings = MenuItemBuilder::with_id("settings", t.settings).accelerator("CmdOrCtrl+,").build(app)?;
+    let add = MenuItemBuilder::with_id("add_images", t.add_images).accelerator("CmdOrCtrl+O").build(app)?;
+    let folder = MenuItemBuilder::with_id("open_folder", t.open_folder).accelerator("CmdOrCtrl+Shift+O").build(app)?;
+    let website = MenuItemBuilder::with_id("link:sustainablewww", t.website).build(app)?;
+    let source = MenuItemBuilder::with_id("link:github", t.on_github).build(app)?;
+    let licenses = MenuItemBuilder::with_id("licenses", t.licenses).build(app)?;
 
-    let file = SubmenuBuilder::new(app, "File").item(&add).item(&folder).separator().close_window();
-    let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
+    let file = SubmenuBuilder::new(app, t.menu_file).item(&add).item(&folder).separator();
+    let edit = SubmenuBuilder::new(app, t.menu_edit)
+        .undo_with_text(t.undo)
+        .redo_with_text(t.redo)
+        .separator()
+        .cut_with_text(t.cut)
+        .copy_with_text(t.copy)
+        .paste_with_text(t.paste)
+        .select_all_with_text(t.select_all)
+        .build()?;
 
     #[cfg(target_os = "macos")]
     {
@@ -39,22 +54,37 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             .item(&about)
             .item(&check)
             .separator()
-            .services()
+            .item(&settings)
             .separator()
-            .hide()
-            .hide_others()
-            .show_all()
+            .services_with_text(t.services)
             .separator()
-            .quit()
+            .hide_with_text(t.hide)
+            .hide_others_with_text(t.hide_others)
+            .show_all_with_text(t.show_all)
+            .separator()
+            .quit_with_text(t.quit)
             .build()?;
-        let window = SubmenuBuilder::new(app, "Window").minimize().maximize().fullscreen().separator().close_window().build()?;
-        let help = SubmenuBuilder::new(app, "Help").item(&website).item(&source).item(&licenses).build()?;
-        Menu::with_items(app, &[&app_menu, &file.build()?, &edit, &window, &help])
+        let file = file.close_window_with_text(t.close_window).build()?;
+        let window = SubmenuBuilder::with_id(app, WINDOW_MENU, t.menu_window)
+            .minimize_with_text(t.minimize)
+            .maximize_with_text(t.zoom)
+            .fullscreen_with_text(t.fullscreen)
+            .separator()
+            .close_window_with_text(t.close_window)
+            .build()?;
+        let help = SubmenuBuilder::with_id(app, HELP_MENU, t.menu_help).item(&website).item(&source).item(&licenses).build()?;
+        Menu::with_items(app, &[&app_menu, &file, &edit, &window, &help])
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let file = file.separator().quit().build()?;
-        let help = SubmenuBuilder::new(app, "Help")
+        let file = file
+            .item(&settings)
+            .separator()
+            .close_window_with_text(t.close_window)
+            .separator()
+            .quit_with_text(t.quit)
+            .build()?;
+        let help = SubmenuBuilder::new(app, t.menu_help)
             .item(&website)
             .item(&source)
             .item(&licenses)
@@ -67,16 +97,48 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     }
 }
 
-/// Install the menu: system-wide on macOS, main window only elsewhere (so
-/// the About window doesn't grow a menu bar on Windows).
-pub fn install(app: &AppHandle) -> tauri::Result<()> {
-    let menu = build(app)?;
+/// Put the menu in place in the current language: system-wide on macOS,
+/// main window only elsewhere (so the About window doesn't grow a menu bar
+/// on Windows).
+fn set(app: &AppHandle) -> tauri::Result<()> {
+    let menu = build(app, i18n::texts())?;
     #[cfg(target_os = "macos")]
-    app.set_menu(menu)?;
+    {
+        app.set_menu(menu.clone())?;
+        // Register these with AppKit explicitly: it would otherwise only
+        // recognize them by their English titles (for the window list and
+        // the Help search field).
+        if let Some(tauri::menu::MenuItemKind::Submenu(m)) = menu.get(WINDOW_MENU) {
+            m.set_as_windows_menu_for_nsapp()?;
+        }
+        if let Some(tauri::menu::MenuItemKind::Submenu(m)) = menu.get(HELP_MENU) {
+            m.set_as_help_menu_for_nsapp()?;
+        }
+    }
     #[cfg(not(target_os = "macos"))]
     if let Some(main) = app.get_webview_window("main") {
         main.set_menu(menu)?;
     }
+    Ok(())
+}
+
+/// After a language change: rebuild the menu, retitle the open windows and
+/// tell the About window to translate itself.
+pub fn apply_language(app: &AppHandle) -> tauri::Result<()> {
+    set(app)?;
+    let t = i18n::texts();
+    if let Some(w) = app.get_webview_window("about") {
+        w.set_title(t.about)?;
+        let _ = app.emit_to("about", "language-changed", i18n::current().code());
+    }
+    if let Some(w) = app.get_webview_window("licenses") {
+        w.set_title(t.licenses)?;
+    }
+    Ok(())
+}
+
+pub fn install(app: &AppHandle) -> tauri::Result<()> {
+    set(app)?;
     app.on_menu_event(|app, event| {
         let id = event.id().as_ref();
         match id {
@@ -87,6 +149,16 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
                 let _ = open_licenses(app);
             }
             "check_updates" | "add_images" => {
+                let _ = app.emit_to("main", "menu", id);
+            }
+            "settings" => {
+                // Settings live in the main window, even when ⌘, is pressed
+                // in the About window.
+                if let Some(main) = app.get_webview_window("main") {
+                    let _ = main.unminimize();
+                    let _ = main.show();
+                    let _ = main.set_focus();
+                }
                 let _ = app.emit_to("main", "menu", id);
             }
             "open_folder" => {
@@ -112,7 +184,7 @@ pub fn open_licenses<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         return w.set_focus();
     }
     WebviewWindowBuilder::new(app, "licenses", WebviewUrl::App("licenses.html".into()))
-        .title("Open-Source Licenses")
+        .title(i18n::texts().licenses)
         .inner_size(720.0, 760.0)
         .min_inner_size(480.0, 400.0)
         .center()
@@ -126,8 +198,9 @@ pub fn open_about(app: &AppHandle) -> tauri::Result<()> {
         return w.set_focus();
     }
     let builder = WebviewWindowBuilder::new(app, "about", WebviewUrl::App("about.html".into()))
-        .title("About SW3 Images")
-        .inner_size(460.0, 790.0)
+        .title(i18n::texts().about)
+        // Wide enough for the longer translations of the text to fit too.
+        .inner_size(500.0, 790.0)
         .resizable(false)
         .maximizable(false)
         .minimizable(false)

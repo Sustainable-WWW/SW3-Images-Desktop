@@ -8,6 +8,7 @@
 //! output folder.
 
 use crate::compress::{self, Format};
+use crate::problem::Problem;
 use anyhow::{bail, Context, Result};
 use serde::Serialize;
 use std::fs::{self, File, OpenOptions};
@@ -110,28 +111,28 @@ fn walk(
 /// Identify an image cheaply: magic bytes + header-only dimension read. Never
 /// decodes pixels, so probing thousands of photos stays fast.
 pub fn probe(path: &Path) -> Result<ImageInfo> {
-    let meta = fs::metadata(path).context("file not found")?;
+    let meta = fs::metadata(path).context(Problem::FileNotFound)?;
     if !meta.is_file() {
-        bail!("not a file");
+        bail!(Problem::NotAFile);
     }
     let size = meta.len();
     if size == 0 {
-        bail!("file is empty");
+        bail!(Problem::EmptyFile);
     }
     if size > MAX_FILE_BYTES {
-        bail!("file is over the {} MB limit", MAX_FILE_BYTES / 1024 / 1024);
+        bail!(Problem::FileTooLarge { limit_mb: MAX_FILE_BYTES / 1024 / 1024 });
     }
     let mut head = Vec::with_capacity(PROBE_BYTES);
     File::open(path)?.take(PROBE_BYTES as u64).read_to_end(&mut head)?;
-    let format = Format::from_magic(&head).context("not a JPG, PNG or WEBP image")?;
+    let format = Format::from_magic(&head).context(Problem::NotAnImage)?;
 
     // Headers almost always fit in the prefix; unusual files (huge metadata
     // before the image data) fall back to reading the whole file.
     let (width, height) = match compress::header_dimensions(&head, format) {
         Ok(dims) => dims,
         Err(_) if (head.len() as u64) < size => compress::header_dimensions(&fs::read(path)?, format)
-            .context("could not read image dimensions")?,
-        Err(e) => return Err(e.context("could not read image dimensions")),
+            .context(Problem::NoDimensions)?,
+        Err(e) => return Err(e.context(Problem::NoDimensions)),
     };
     Ok(ImageInfo {
         path: path.to_path_buf(),
@@ -146,15 +147,15 @@ pub fn probe(path: &Path) -> Result<ImageInfo> {
 /// Read a whole image for compression, re-validating it: the file may have
 /// changed since it was probed.
 pub fn read_image(path: &Path) -> Result<(Vec<u8>, Format)> {
-    let meta = fs::metadata(path).context("file not found — was it moved or deleted?")?;
+    let meta = fs::metadata(path).context(Problem::FileMissing)?;
     if !meta.is_file() {
-        bail!("not a file");
+        bail!(Problem::NotAFile);
     }
     if meta.len() > MAX_FILE_BYTES {
-        bail!("file is over the {} MB limit", MAX_FILE_BYTES / 1024 / 1024);
+        bail!(Problem::FileTooLarge { limit_mb: MAX_FILE_BYTES / 1024 / 1024 });
     }
     let bytes = fs::read(path)?;
-    let format = Format::from_magic(&bytes).context("not a JPG, PNG or WEBP image")?;
+    let format = Format::from_magic(&bytes).context(Problem::NotAnImage)?;
     Ok((bytes, format))
 }
 
@@ -364,6 +365,13 @@ mod tests {
         assert!(probe(&empty).is_err());
         assert!(probe(&dir).is_err(), "directories are not images");
         assert!(read_image(&fake).is_err());
+
+        // The reasons stay typed, so the app can show them in the user's language.
+        let problem = |r: Result<_>| r.err().and_then(|e| e.downcast_ref::<Problem>().copied());
+        assert_eq!(problem(probe(&fake).map(|_| ())), Some(Problem::NotAnImage));
+        assert_eq!(problem(probe(&empty).map(|_| ())), Some(Problem::EmptyFile));
+        assert_eq!(problem(probe(&dir).map(|_| ())), Some(Problem::NotAFile));
+        assert_eq!(problem(read_image(&dir.join("gone.jpg")).map(|_| ())), Some(Problem::FileMissing));
         fs::remove_dir_all(&dir).unwrap();
     }
 }

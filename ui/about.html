@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="color-scheme" content="light dark">
 <title>About SW3 Images</title>
+<script src="platform.js"></script>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="about.css">
 <link rel="preload" href="fonts/work-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -19,45 +20,41 @@
     <h1>SW3 <span>Images</span></h1>
     <p class="about-version" id="version">Version –</p>
 
-    <p class="about-lead">Smart image compression for a lighter, faster and more sustainable web.</p>
+    <p class="about-lead" data-i18n="about.lead">Smart image compression for a lighter, faster and more sustainable web.</p>
 
     <section>
-      <h2>What it is</h2>
-      <p>SW3 Images makes photos and graphics dramatically smaller with no visible loss in quality, and can resize them and convert them to WEBP at the same time. Instead of a fixed quality setting, it measures how every image is perceived by the human eye and picks the smallest file that still looks identical.</p>
+      <h2 data-i18n="about.whatTitle">What it is</h2>
+      <p data-i18n="about.what">SW3 Images makes photos and graphics dramatically smaller with no visible loss in quality, and can resize them and convert them to WEBP at the same time. Instead of a fixed quality setting, it measures how every image is perceived by the human eye and picks the smallest file that still looks identical.</p>
     </section>
 
     <section>
-      <h2>Who it's for</h2>
-      <p>Anyone who publishes images online — web designers, developers, marketers, shop owners and content creators who want fast-loading websites without spending time tweaking export settings.</p>
+      <h2 data-i18n="about.whoTitle">Who it's for</h2>
+      <p data-i18n="about.who">Anyone who publishes images online — web designers, developers, marketers, shop owners and content creators who want fast-loading websites without spending time tweaking export settings.</p>
     </section>
 
     <section>
-      <h2>Why it matters</h2>
-      <p>Images are the heaviest part of most web pages. Smaller images load faster, rank better in search and use less energy every single time someone views them.</p>
+      <h2 data-i18n="about.whyTitle">Why it matters</h2>
+      <p data-i18n="about.why">Images are the heaviest part of most web pages. Smaller images load faster, rank better in search and use less energy every single time someone views them.</p>
     </section>
 
     <section>
-      <h2>Privacy</h2>
-      <p>Everything happens on your own computer. Your images are never uploaded anywhere, and the app collects no usage data. Its only network request is the update check, which downloads the release list from GitHub.</p>
+      <h2 data-i18n="about.privacyTitle">Privacy</h2>
+      <p data-i18n="about.privacy">Everything happens on your own computer. Your images are never uploaded anywhere, and the app collects no usage data. Its only network request is the update check, which downloads the release list from GitHub.</p>
     </section>
 
     <section class="about-made">
-      <h2>Made by</h2>
-      <p>
-        <button type="button" class="link" data-link="sustainablewww">Sustainable WWW Sweden AB</button>
-        and
-        <button type="button" class="link" data-link="michael">Michael Andersen</button>
-      </p>
+      <h2 data-i18n="about.madeByTitle">Made by</h2>
+      <p data-i18n="about.madeBy"><button type="button" class="link" data-link="sustainablewww" data-slot="company">Sustainable WWW Sweden AB</button> and <button type="button" class="link" data-link="michael" data-slot="person">Michael Andersen</button></p>
     </section>
   </main>
   <footer class="about-foot">
     <button type="button" class="btn-text" data-link="github">GitHub</button>
     <span>·</span>
-    <button type="button" class="btn-text" data-link="releases">Release notes</button>
+    <button type="button" class="btn-text" data-link="releases" data-i18n="about.releaseNotes">Release notes</button>
     <span>·</span>
-    <button type="button" class="btn-text" id="licenses">Open-source licenses</button>
-    <p>© <span id="year">2026</span> Sustainable WWW Sweden AB and Michael Andersen · MIT License</p>
-    <p class="about-disclaimer">Provided “as is”, without warranty of any kind. Results depend on your images; always keep your originals.</p>
+    <button type="button" class="btn-text" id="licenses" data-i18n="about.licenses">Open-source licenses</button>
+    <p data-i18n="about.copyright">© <span id="year" data-slot="year">2026</span> Sustainable WWW Sweden AB and Michael Andersen · MIT License</p>
+    <p class="about-disclaimer" data-i18n="about.disclaimer">Provided “as is”, without warranty of any kind. Results depend on your images; always keep your originals.</p>
   </footer>
 </body>
 </html>
