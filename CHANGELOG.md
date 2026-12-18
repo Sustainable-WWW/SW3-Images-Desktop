@@ -24,6 +24,8 @@ SW3 Images in your language.
   too large…) is shown in your language too.
 - **Fix:** with 1,000 images or more, the compress button no longer wraps
   onto two lines.
+- **Security update.** Several libraries the app is built on were updated
+  to fix newly reported security issues.
 
 ### For developers
 
@@ -40,6 +42,10 @@ SW3 Images in your language.
 - The Window and Help menus are registered with macOS explicitly, so they
   keep their special behavior whatever they're called.
 - The About window is 40 px wider, so the longer translations fit.
+- Dependencies: `url` 2.5.9 (RUSTSEC-2026-0592), `cookie` 0.18.4
+  (RUSTSEC-2026-0594) and `serde_json` 1.0.157 (RUSTSEC-2026-0649, -0650,
+  -0659); `serde` 1.0.230 and `pin-project-lite` 0.2.19 replace yanked
+  versions. License notices regenerated.
 
 ## [0.1.5] — 2026-11-21
 
